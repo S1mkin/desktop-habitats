@@ -72,14 +72,16 @@ namespace DesktopHabitats
         private int applied;
         private bool snapshotting;
         private bool disposed;
+        private readonly bool exitAfterCapture;
 
         public IntPtr WallpaperParent { get { return wallpaperParent; } }
         public string SceneRoot { get { return sceneRoot; } }
 
-        public Controller(AppSettings settings, string sceneRoot, bool snapshotOnStart)
+        public Controller(AppSettings settings, string sceneRoot, bool snapshotOnStart, bool exitAfterCapture)
         {
             this.settings = settings;
             this.sceneRoot = sceneRoot;
+            this.exitAfterCapture = exitAfterCapture;
             this.habitat = settings.Habitat;
             bool reduceMotion = DisplaySystem.IsReduceMotion();
             this.stopped = settings.Paused.HasValue ? settings.Paused.Value : reduceMotion;
@@ -138,12 +140,18 @@ namespace DesktopHabitats
             {
                 environmentFailed = true;
                 Log.Write("WebView2 environment failed: " + error);
+                if (exitAfterCapture)
+                {
+                    ExitThread();
+                    return;
+                }
                 UpdateMenu();
-                MessageBox.Show(
+                DialogResult answer = MessageBox.Show(
                     "Desktop Habitats needs the Microsoft Edge WebView2 Runtime.\r\n\r\n" +
-                    "Install it from https://developer.microsoft.com/microsoft-edge/webview2/ and try again.\r\n\r\n" +
-                    error.Message,
-                    "Desktop Habitats", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    "Open the download page now to install it?\r\n\r\n" + error.Message,
+                    "Desktop Habitats", MessageBoxButtons.YesNo, MessageBoxIcon.Error);
+                if (answer == DialogResult.Yes)
+                    OpenUrl("https://developer.microsoft.com/microsoft-edge/webview2/");
             }
         }
 
@@ -470,14 +478,40 @@ namespace DesktopHabitats
             menu.Opening += delegate { UpdateMenu(); };
 
             tray = new NotifyIcon();
-            tray.Icon = CreateTrayIcon();
+            tray.Icon = LoadAppIcon();
             tray.Text = "Desktop Habitats · " + Habitats.Title(habitat);
             tray.ContextMenuStrip = menu;
             tray.Visible = true;
             UpdateMenu();
         }
 
-        private static Icon CreateTrayIcon()
+        private static Icon LoadAppIcon()
+        {
+            try
+            {
+                using (Stream stream = typeof(Controller).Assembly.GetManifestResourceStream("DesktopHabitats.app.ico"))
+                {
+                    if (stream != null)
+                        return new Icon(stream);
+                }
+            }
+            catch (Exception error)
+            {
+                Log.Write("could not load icon resource: " + error.Message);
+            }
+            try
+            {
+                Icon associated = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (associated != null)
+                    return associated;
+            }
+            catch
+            {
+            }
+            return CreateFallbackIcon();
+        }
+
+        private static Icon CreateFallbackIcon()
         {
             using (Bitmap bitmap = new Bitmap(32, 32))
             {
@@ -508,6 +542,18 @@ namespace DesktopHabitats
                 {
                     Native.DestroyIcon(handle);
                 }
+            }
+        }
+
+        private static void OpenUrl(string url)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch (Exception error)
+            {
+                Log.Write("could not open " + url + ": " + error.Message);
             }
         }
 
@@ -566,6 +612,11 @@ namespace DesktopHabitats
                 {
                     Log.Write("could not set still picture: " + error.Message);
                 }
+            }
+            if (exitAfterCapture)
+            {
+                ExitThread();
+                return;
             }
             UpdateMenu();
         }

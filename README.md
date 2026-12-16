@@ -32,29 +32,37 @@ You don't need Node.js for the wallpaper. If you already have it, `npm run wallp
 
 ## Install on Windows
 
-You need Windows 10 or 11 (x64), the Microsoft Edge WebView2 Runtime (already included with Windows 11 and recent Microsoft Edge installations), and .NET Framework 4.8, which ships with supported Windows versions. The installer uses PowerShell and the built-in C# compiler from the .NET Framework; it downloads the WebView2 SDK package from NuGet on the first build.
+You need Windows 10 or 11 (x64) and the Microsoft Edge WebView2 Runtime (already included with Windows 11 and recent Microsoft Edge installations). The packaged installer is `DesktopHabitats-Setup-<version>.exe` from the `dist/` folder (or the artifact built by CI). Run it normally: it installs per user at `%LOCALAPPDATA%\Programs\Desktop Habitats`, offers a Start Menu shortcut, optional desktop shortcut, optional sign-in autostart, and optional still desktop picture behind the animation. If the WebView2 Runtime is missing, the installer offers to open its download page; the app also offers that the first time it starts without the runtime.
 
-Open PowerShell in the project folder and run:
+The installer is built from source with Inno Setup. To build the host, the installer and a portable ZIP package, open PowerShell in the project folder and run:
+
+```powershell
+npm run package:win
+```
+
+This produces `dist\DesktopHabitats-Setup-<version>.exe`, `dist\DesktopHabitats-Portable-<version>.zip` and `dist\SHA256SUMS.txt`. The first run downloads the WebView2 SDK and Inno Setup into `%LOCALAPPDATA%\Desktop Habitats\sdk`. To build only the host executable, run `npm run build:win`.
+
+For a scripted developer install without the GUI installer, run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File wallpaper/install.ps1
 ```
 
-Or, with Node.js installed:
+or `npm run wallpaper:win`. It builds `host/bin/DesktopHabitats.exe`, installs the app at `%LOCALAPPDATA%\Programs\Desktop Habitats`, creates a Start Menu shortcut, registers an Apps & Features uninstall entry and sign-in autostart, creates the still picture with `--capture-still`, and starts the app. Useful options: `-NoStill` keeps the current desktop picture, `-NoStart` installs without launching, `-DesktopShortcut` adds a desktop shortcut, and `-InstallWebView2` downloads the WebView2 Runtime bootstrapper when it is missing. The script needs .NET Framework 4.8, which ships with supported Windows versions, and the built-in C# compiler.
+
+The Windows host is a native Win32/WebView2 application in `host/`. It places one click-through window per monitor behind the desktop icons, keeps the scene in an isolated WebView2 data folder, and uses the Windows cursor, power, session-lock, display and window-layout APIs for the same frame-rate policy as the Mac app. It also has a proper application/tray icon, a Start Menu entry, a still-picture capture mode (`--capture-still`), and diagnostics (`--self-test`, `--version`). Its log is at `%APPDATA%\Desktop Habitats\desktop-habitats.log`; settings are stored in `%APPDATA%\Desktop Habitats\settings.json`.
+
+### Signing Windows builds
+
+`host/package.ps1` supports Authenticode signing through `signtool.exe` when available, or the built-in PowerShell `Set-AuthenticodeSignature` cmdlet. Pass a certificate with:
 
 ```powershell
-npm run wallpaper:win
+npm run package:win -- -PfxPath C:\path\to\cert.pfx -PfxPassword <password>
+# or use a certificate already installed in the CurrentUser/LocalMachine store:
+npm run package:win -- -CertThumbprint <thumbprint>
 ```
 
-The script builds `host/bin/DesktopHabitats.exe`, installs the app and a copy of the scenes at `%LOCALAPPDATA%\Programs\Desktop Habitats`, adds it to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, and starts it. After the first frame appears, it saves a still frame to `Pictures\Desktop Habitats.png` and sets it as the desktop picture underneath the live animation (pass `-NoStill` to skip this, or `-NoStart` to install without launching).
-
-The Windows host is a native Win32/WebView2 application in `host/`. It places one click-through window per monitor behind the desktop icons, keeps the scene in an isolated WebView2 data folder, and uses the Windows cursor, power, session-lock, display and window-layout APIs for the same frame-rate policy as the Mac app. Its log is at `%APPDATA%\Desktop Habitats\desktop-habitats.log`; settings are stored in `%APPDATA%\Desktop Habitats\settings.json`.
-
-If you only want to rebuild the host executable, run:
-
-```powershell
-npm run build:win
-```
+The same values can come from `DESKTOP_HABITATS_PFX`, `DESKTOP_HABITATS_PFX_PASSWORD` or `DESKTOP_HABITATS_CERT_THUMBPRINT`. Without a certificate the package is built unsigned and a warning is printed. The GitHub Actions workflow `.github/workflows/windows.yml` runs `npm run check`, `npm test`, builds the host, runs `--self-test`, packages the installer, uploads artifacts, and on `v*` tags creates a GitHub release. To sign in CI, set the repository secrets `WINDOWS_CERTIFICATE_BASE64` (base64-encoded PFX) and `WINDOWS_CERTIFICATE_PASSWORD`.
 
 You don't need Node.js for the installed wallpaper.
 
@@ -120,7 +128,7 @@ No. The installed app has its own copy of the scene and runs independently. You 
 
 ### How do I update it?
 
-Download or pull the latest source, then rerun `sh wallpaper/install.sh` on macOS or `powershell -ExecutionPolicy Bypass -File wallpaper/install.ps1` on Windows from the project folder. Editing the source alone does not update the installed app. If you installed the earlier Aquatica version, the Mac installer removes its app and login item before starting Desktop Habitats. Its old still image and saved preference are left behind; the new app starts with its own preference.
+Download or pull the latest source, then rerun `sh wallpaper/install.sh` on macOS. On Windows, run the new packaged `DesktopHabitats-Setup-<version>.exe` (or `powershell -ExecutionPolicy Bypass -File wallpaper/install.ps1` / `npm run package:win` and then the installer). Editing the source alone does not update the installed app. If you installed the earlier Aquatica version, the Mac installer removes its app and login item before starting Desktop Habitats. Its old still image and saved preference are left behind; the new app starts with its own preference.
 
 ### How do I remove it and get my old wallpaper back?
 
@@ -130,13 +138,13 @@ From the project folder, run on macOS:
 sh wallpaper/uninstall.sh
 ```
 
-On Windows:
+On Windows, open Settings → Apps → Installed apps → **Desktop Habitats** → Uninstall, or run the packaged installer's uninstaller. If you installed with the PowerShell script instead, run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File wallpaper/uninstall.ps1
 ```
 
-Or use `npm run unwallpaper` / `npm run unwallpaper:win`. This stops the app, removes its login item or `Run` registry entry and deletes the installed app.
+Or use `npm run unwallpaper` / `npm run unwallpaper:win`. This stops the app, removes its login item or `Run` registry entry, Start Menu/desktop shortcuts, the Apps & Features entry and the installed app.
 
 The still image (`~/Pictures/Desktop Habitats.png` on macOS, `Pictures\Desktop Habitats.png` on Windows) stays behind, along with the desktop picture setting. Choose your previous wallpaper in Settings, then delete the image if you no longer want it. Saved pause and environment preferences are also retained.
 

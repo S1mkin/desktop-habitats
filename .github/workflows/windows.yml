@@ -1,0 +1,79 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Tests
+        run: npm test
+
+      - name: Build Windows host
+        shell: pwsh
+        run: ./host/build.ps1
+
+      - name: Host self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path '.\host\bin\DesktopHabitats.exe') -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Desktop Habitats self-test failed with exit code $($p.ExitCode)" }
+
+      - name: Package installer and portable build
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if ($env:WINDOWS_CERTIFICATE_BASE64) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64))
+            $env:DESKTOP_HABITATS_PFX = $pfx
+            $env:DESKTOP_HABITATS_PFX_PASSWORD = $env:WINDOWS_CERTIFICATE_PASSWORD
+          }
+          npm run package:win
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-habitats-windows
+          path: |
+            dist/DesktopHabitats-Setup-*.exe
+            dist/DesktopHabitats-Portable-*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF -replace '^refs/tags/', ''
+          $files = @(Get-ChildItem dist -File | Where-Object {
+            $_.Name -like 'DesktopHabitats-Setup-*.exe' -or
+            $_.Name -like 'DesktopHabitats-Portable-*.zip' -or
+            $_.Name -eq 'SHA256SUMS.txt'
+          } | ForEach-Object { $_.FullName })
+          gh release create $tag @files --title "Desktop Habitats $tag" --generate-notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

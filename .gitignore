@@ -5,4 +5,5 @@ desktop.ini
 node_modules/
 host/bin/
 host/obj/
+/dist/
 /aquarium-shader-improved.zip

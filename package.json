@@ -12,6 +12,7 @@
     "unwallpaper:win": "powershell -NoProfile -ExecutionPolicy Bypass -File wallpaper/uninstall.ps1",
     "check": "node scripts/check.mjs",
     "build:win": "powershell -NoProfile -ExecutionPolicy Bypass -File host/build.ps1",
+    "package:win": "powershell -NoProfile -ExecutionPolicy Bypass -File host/package.ps1",
     "test": "node ui/tests/gallery.mjs && node scenes/riverscape/tests/fish-behavior.mjs && node scenes/riverscape/tests/render-policy.mjs && node scenes/riverscape/tests/plant-budget.mjs && node scenes/reefscape/tests/behavior.mjs && node scenes/reefscape/tests/assets.mjs && node scenes/reefscape/tests/locomotion.mjs && node scenes/reefscape/tests/anemone.mjs"
   }
 }
