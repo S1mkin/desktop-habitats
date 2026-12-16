@@ -8,7 +8,7 @@ The fish react to your cursor and compete for food, while the plants sway in a s
 
 ![Reefscape, a saltwater tank with clownfish around an anemone](docs/images/reefscape-wide.png)
 
-The scene is rendered live with Three.js and WebGL2. Everything runs locally, with no account or internet connection needed after setup. Desktop wallpaper support is **macOS only** for now; both environments also run in a browser. The Mac app starts with Riverscape and remembers the environment you pick from its menu.
+The scene is rendered live with Three.js and WebGL2. Everything runs locally, with no account or internet connection needed after setup. Desktop wallpaper support is available on **macOS and Windows**; both environments also run in a browser. The wallpaper app starts with Riverscape and remembers the environment you pick from its menu or tray.
 
 ## Install on Mac
 
@@ -30,9 +30,37 @@ During installation, macOS may ask whether Terminal can control System Events. T
 
 You don't need Node.js for the wallpaper. If you already have it, `npm run wallpaper` runs the same installer.
 
+## Install on Windows
+
+You need Windows 10 or 11 (x64), the Microsoft Edge WebView2 Runtime (already included with Windows 11 and recent Microsoft Edge installations), and .NET Framework 4.8, which ships with supported Windows versions. The installer uses PowerShell and the built-in C# compiler from the .NET Framework; it downloads the WebView2 SDK package from NuGet on the first build.
+
+Open PowerShell in the project folder and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File wallpaper/install.ps1
+```
+
+Or, with Node.js installed:
+
+```powershell
+npm run wallpaper:win
+```
+
+The script builds `host/bin/DesktopHabitats.exe`, installs the app and a copy of the scenes at `%LOCALAPPDATA%\Programs\Desktop Habitats`, adds it to `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, and starts it. After the first frame appears, it saves a still frame to `Pictures\Desktop Habitats.png` and sets it as the desktop picture underneath the live animation (pass `-NoStill` to skip this, or `-NoStart` to install without launching).
+
+The Windows host is a native Win32/WebView2 application in `host/`. It places one click-through window per monitor behind the desktop icons, keeps the scene in an isolated WebView2 data folder, and uses the Windows cursor, power, session-lock, display and window-layout APIs for the same frame-rate policy as the Mac app. Its log is at `%APPDATA%\Desktop Habitats\desktop-habitats.log`; settings are stored in `%APPDATA%\Desktop Habitats\settings.json`.
+
+If you only want to rebuild the host executable, run:
+
+```powershell
+npm run build:win
+```
+
+You don't need Node.js for the installed wallpaper.
+
 ## Use the wallpaper
 
-Click the fish icon in the menu bar:
+Click the fish icon in the menu bar (macOS) or notification area (Windows):
 
 - **Environment** switches every screen between Riverscape and Reefscape and remembers your choice.
 - **Feed** drops ten pellets into each screen's tank, or eight in Reefscape. Uneaten pellets dissolve after 20–40 seconds of running simulation time in Riverscape and 36 seconds in Reefscape, measured from when they touch the water.
@@ -45,13 +73,13 @@ Move your cursor near the fish to see them react. Desktop icons, clicks and drag
 
 ### Does it work on Windows or Linux?
 
-The desktop app supports macOS only. The browser preview needs a browser with WebGL2, but there is no wallpaper installer for Windows or Linux.
+The desktop app supports macOS and Windows. On Windows it requires the Microsoft Edge WebView2 Runtime and uses a small Win32/WebView2 host. There is no wallpaper installer for Linux; the browser preview needs a browser with WebGL2.
 
 ### Will it drain my battery?
 
 It uses more power than a still wallpaper because it renders a 3D scene. The amount depends on your Mac, screen resolution and number of displays. There isn't a measured battery-life estimate yet.
 
-Both scenes use the same quality profiles and stop rendering when paused or hidden. The wallpaper also responds to window coverage, battery power, Low Power Mode and screen sleep.
+Both scenes use the same quality profiles and stop rendering when paused or hidden. The wallpaper also responds to window coverage, battery power, Low Power Mode (macOS) or Battery Saver (Windows), and screen sleep or lock.
 
 With the default Balanced profile, both environments use these limits:
 
@@ -74,13 +102,13 @@ The wallpaper reads your cursor position so the fish can react. It also checks w
 
 Once installed, the aquarium works offline. Its code, textures and Three.js library are bundled with the app. There are no analytics or external services.
 
-The app does not request Accessibility, Input Monitoring or Screen Recording access. The optional System Events prompt during installation is for changing the still desktop picture.
+The macOS app does not request Accessibility, Input Monitoring or Screen Recording access. The optional System Events prompt during installation is for changing the still desktop picture. The Windows app uses the cursor position and window rectangles to react to the pointer and estimate coverage; it does not read window contents or keyboard input.
 
 ### Why have the fish stopped moving?
 
-Open the fish menu to see the current status. The wallpaper stops when it is almost entirely covered, in Low Power Mode, and while the screen is locked or asleep.
+Open the fish menu (macOS) or tray menu (Windows) to see the current status. The wallpaper stops when it is almost entirely covered, in Low Power Mode / Battery Saver, and while the screen is locked or asleep.
 
-If Reduce Motion is enabled in macOS, the aquarium starts paused unless you have already saved a different choice. Choose **Resume** to animate it. Low Power Mode must be turned off before animation can resume.
+If Reduce Motion is enabled in macOS (or Windows animations are disabled), the aquarium starts paused unless you have already saved a different choice. Choose **Resume** to animate it. Low Power Mode / Battery Saver must be turned off before animation can resume.
 
 ### Can I use multiple monitors?
 
@@ -92,19 +120,25 @@ No. The installed app has its own copy of the scene and runs independently. You 
 
 ### How do I update it?
 
-Download or pull the latest source, then rerun `sh wallpaper/install.sh` from the project folder. Editing the source alone does not update the installed app. If you installed the earlier Aquatica version, the installer removes its app and login item before starting Desktop Habitats. Its old still image and saved preference are left behind; the new app starts with its own preference.
+Download or pull the latest source, then rerun `sh wallpaper/install.sh` on macOS or `powershell -ExecutionPolicy Bypass -File wallpaper/install.ps1` on Windows from the project folder. Editing the source alone does not update the installed app. If you installed the earlier Aquatica version, the Mac installer removes its app and login item before starting Desktop Habitats. Its old still image and saved preference are left behind; the new app starts with its own preference.
 
 ### How do I remove it and get my old wallpaper back?
 
-From the project folder, run:
+From the project folder, run on macOS:
 
 ```sh
 sh wallpaper/uninstall.sh
 ```
 
-Or use `npm run unwallpaper`. This stops the app, removes its login item and deletes the installed app.
+On Windows:
 
-The still image at `~/Pictures/Desktop Habitats.png` stays behind, along with the desktop picture setting. Choose your previous wallpaper in System Settings, then delete the image if you no longer want it. The saved pause and environment preferences are also retained.
+```powershell
+powershell -ExecutionPolicy Bypass -File wallpaper/uninstall.ps1
+```
+
+Or use `npm run unwallpaper` / `npm run unwallpaper:win`. This stops the app, removes its login item or `Run` registry entry and deletes the installed app.
+
+The still image (`~/Pictures/Desktop Habitats.png` on macOS, `Pictures\Desktop Habitats.png` on Windows) stays behind, along with the desktop picture setting. Choose your previous wallpaper in Settings, then delete the image if you no longer want it. Saved pause and environment preferences are also retained.
 
 ## Try it in a browser
 
@@ -114,7 +148,7 @@ With Node.js 20 or newer, run this from the project folder:
 npm start
 ```
 
-Open [the local preview](http://127.0.0.1:8080). There is no `npm install` step; the library is included. Use `PORT=8081 npm start` if port 8080 is busy, and Ctrl+C to stop the server.
+Open [the local preview](http://127.0.0.1:8080). There is no `npm install` step; the library is included. If port 8080 is busy, run `PORT=8081 npm start` on macOS/Linux or `$env:PORT=8081; npm start` in PowerShell on Windows, and press Ctrl+C to stop the server.
 
 - Click the water to drop food.
 - Move the pointer near the fish to interact.
@@ -123,7 +157,7 @@ Open [the local preview](http://127.0.0.1:8080). There is no `npm install` step;
 - Press **Space** to pause or resume, **F** for fullscreen, and **H** to hide or show controls while the aquarium has focus.
 - **Quality** offers Eco (20 fps), Balanced (30 fps, the default) and Detail (60 fps). The selection is shared between the two scenes and remembered. These are frame-rate caps; lower profiles also reduce rendering resolution.
 
-Reduce Motion starts the preview paused. Serve the page over HTTP; opening `index.html` directly will not load its JavaScript modules. Any static server also works, such as `python3 -m http.server 8080 --bind 127.0.0.1` if you have Python installed.
+Reduce Motion starts the preview paused. Serve the page over HTTP; opening `index.html` directly will not load its JavaScript modules. Any static server also works, such as `python3 -m http.server 8080 --bind 127.0.0.1` on macOS/Linux or `python -m http.server 8080 --bind 127.0.0.1` on Windows if you have Python installed.
 
 
 ## Credits and license

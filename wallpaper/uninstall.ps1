@@ -1,0 +1,18 @@
+$ErrorActionPreference = "Stop"
+$installDir = Join-Path $env:LOCALAPPDATA "Programs\Desktop Habitats"
+$runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
+
+Get-Process DesktopHabitats -ErrorAction SilentlyContinue | Stop-Process -Force
+if (Test-Path $runKey) {
+    Remove-ItemProperty -Path $runKey -Name "Desktop Habitats" -ErrorAction SilentlyContinue
+}
+if (Test-Path $installDir) {
+    Remove-Item -Recurse -Force $installDir
+}
+
+$still = Join-Path ([Environment]::GetFolderPath("MyPictures")) "Desktop Habitats.png"
+Write-Host "Desktop Habitats removed."
+Write-Host "Saved preferences are kept in $(Join-Path $env:APPDATA 'Desktop Habitats')."
+if (Test-Path $still) {
+    Write-Host "The still picture remains at $still; choose another desktop picture in Settings if needed."
+}

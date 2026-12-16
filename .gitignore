@@ -1,4 +1,8 @@
 .DS_Store
+Thumbs.db
+desktop.ini
 .claude/
 node_modules/
+host/bin/
+host/obj/
 /aquarium-shader-improved.zip
