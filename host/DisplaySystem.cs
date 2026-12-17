@@ -246,6 +246,26 @@ namespace DesktopHabitats
             return blockers;
         }
 
+        /// <summary>
+        /// Converts a physical cursor point into CSS pixels for one monitor.
+        /// Monitor bounds and GetCursorPos are both in physical pixels; WebView2
+        /// lays out CSS pixels using the monitor's effective DPI scale.
+        /// </summary>
+        public static bool MapPointer(
+            int screenX, int screenY, Native.RECT bounds, double scale,
+            out double x, out double y)
+        {
+            x = 0;
+            y = 0;
+            if (!bounds.Contains(screenX, screenY))
+                return false;
+            if (scale <= 0 || double.IsNaN(scale) || double.IsInfinity(scale))
+                scale = 1.0;
+            x = (screenX - bounds.Left) / scale;
+            y = (screenY - bounds.Top) / scale;
+            return true;
+        }
+
         public static double Exposure(Native.RECT frame, List<Native.RECT> blockers)
         {
             if (blockers.Count == 0)

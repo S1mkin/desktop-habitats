@@ -50,6 +50,7 @@ namespace DesktopHabitats
             bool captureStill = false;
             bool selfTest = false;
             bool showVersion = false;
+            bool displayInfo = false;
             for (int index = 0; index < args.Length; index++)
             {
                 string arg = args[index];
@@ -61,9 +62,11 @@ namespace DesktopHabitats
                     selfTest = true;
                 else if (string.Equals(arg, "--version", StringComparison.OrdinalIgnoreCase))
                     showVersion = true;
+                else if (string.Equals(arg, "--display-info", StringComparison.OrdinalIgnoreCase))
+                    displayInfo = true;
             }
 
-            if (snapshot || captureStill || selfTest || showVersion)
+            if (snapshot || captureStill || selfTest || showVersion || displayInfo)
                 AttachConsole(AttachParentProcess);
 
             if (showVersion)
@@ -71,6 +74,9 @@ namespace DesktopHabitats
                 WriteLine("Desktop Habitats " + Version);
                 return 0;
             }
+
+            if (displayInfo)
+                return PrintDisplayInfo();
 
             if (selfTest)
                 return RunSelfTest();
@@ -124,6 +130,21 @@ namespace DesktopHabitats
             return 0;
         }
 
+        private static int PrintDisplayInfo()
+        {
+            foreach (MonitorInfo monitor in DisplaySystem.EnumerateMonitors())
+            {
+                WriteLine(string.Format(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    "{0}: x={1} y={2} width={3} height={4} scale={5:0.##}",
+                    monitor.DeviceName,
+                    monitor.Bounds.Left, monitor.Bounds.Top,
+                    monitor.Bounds.Width, monitor.Bounds.Height,
+                    monitor.Scale));
+            }
+            return 0;
+        }
+
         private static int RunSelfTest()
         {
             string sceneRoot = FindSceneRoot();
@@ -171,6 +192,13 @@ namespace DesktopHabitats
             }
             WriteLine("host scene contract: ok");
 
+            if (!CheckPointerMapping())
+            {
+                WriteLine("FAIL: pointer mapping check failed");
+                return 2;
+            }
+            WriteLine("pointer mapping: ok");
+
             try
             {
                 string runtime = CoreWebView2Environment.GetAvailableBrowserVersionString();
@@ -195,6 +223,30 @@ namespace DesktopHabitats
             WriteLine("icon resource: ok");
             WriteLine("self-test: ok");
             return 0;
+        }
+
+        private static bool CheckPointerMapping()
+        {
+            Native.RECT primary = new Native.RECT { Left = 0, Top = 0, Right = 1920, Bottom = 1080 };
+            Native.RECT left = new Native.RECT { Left = -2560, Top = -200, Right = 0, Bottom = 1240 };
+            Native.RECT right = new Native.RECT { Left = 1920, Top = 0, Right = 3840, Bottom = 2160 };
+
+            double x, y;
+            if (!DisplaySystem.MapPointer(960, 540, primary, 1.5, out x, out y) ||
+                Math.Abs(x - 640) > 0.001 || Math.Abs(y - 360) > 0.001)
+                return false;
+            if (!DisplaySystem.MapPointer(-1280, 720, left, 1.0, out x, out y) ||
+                Math.Abs(x - 1280) > 0.001 || Math.Abs(y - 920) > 0.001)
+                return false;
+            if (!DisplaySystem.MapPointer(2880, 1080, right, 2.0, out x, out y) ||
+                Math.Abs(x - 480) > 0.001 || Math.Abs(y - 540) > 0.001)
+                return false;
+            if (DisplaySystem.MapPointer(1920, 0, primary, 1.0, out x, out y))
+                return false;
+            if (!DisplaySystem.MapPointer(10, 10, primary, 0, out x, out y) ||
+                Math.Abs(x - 10) > 0.001 || Math.Abs(y - 10) > 0.001)
+                return false;
+            return true;
         }
 
         private static string FindSceneRoot()

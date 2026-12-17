@@ -65,6 +65,7 @@ namespace DesktopHabitats
         private Timer rebuildDebounceTimer;
         private bool rebuilding;
         private bool rebuildPending;
+        private string rebuildReason = "explorer restarted";
         private int pointerRate;
         private Native.POINT lastPoint;
         private bool hasLastPoint;
@@ -204,27 +205,32 @@ namespace DesktopHabitats
             windows.Clear();
         }
 
-        private void RefreshIfDisplayChanged()
+        private bool DisplayLayoutChanged()
         {
             if (environment == null)
-                return;
+                return false;
             List<MonitorInfo> monitors = DisplaySystem.EnumerateMonitors();
             if (monitors.Count != windows.Count)
-            {
-                Build();
-                return;
-            }
+                return true;
             for (int index = 0; index < monitors.Count; index++)
             {
-                if (monitors[index].Bounds.Left != windows[index].Monitor.Bounds.Left ||
-                    monitors[index].Bounds.Top != windows[index].Monitor.Bounds.Top ||
-                    monitors[index].Bounds.Width != windows[index].Monitor.Bounds.Width ||
-                    monitors[index].Bounds.Height != windows[index].Monitor.Bounds.Height)
-                {
-                    Build();
-                    return;
-                }
+                MonitorInfo monitor = monitors[index];
+                MonitorInfo current = windows[index].Monitor;
+                if (monitor.Bounds.Left != current.Bounds.Left ||
+                    monitor.Bounds.Top != current.Bounds.Top ||
+                    monitor.Bounds.Width != current.Bounds.Width ||
+                    monitor.Bounds.Height != current.Bounds.Height ||
+                    !string.Equals(monitor.DeviceName, current.DeviceName, StringComparison.OrdinalIgnoreCase) ||
+                    Math.Abs(monitor.Scale - current.Scale) > 0.001)
+                    return true;
             }
+            return false;
+        }
+
+        private void RefreshIfDisplayChanged()
+        {
+            if (DisplayLayoutChanged())
+                ScheduleRebuild("display layout changed");
         }
 
         private void OnMessage(Message m)
@@ -237,7 +243,7 @@ namespace DesktopHabitats
 
             if (taskbarCreatedMessage != 0 && unchecked((uint)m.Msg) == taskbarCreatedMessage)
             {
-                BeginInvoke(delegate { ScheduleExplorerRestartRebuild(); });
+                BeginInvoke(delegate { ScheduleRebuild("explorer restarted"); });
                 return;
             }
 
@@ -331,14 +337,20 @@ namespace DesktopHabitats
                     }
                 }
             }
+            if (!lost && DisplayLayoutChanged())
+            {
+                ScheduleRebuild("display layout changed");
+                return;
+            }
             if (lost)
-                ScheduleExplorerRestartRebuild();
+                ScheduleRebuild("desktop host lost");
         }
 
-        private void ScheduleExplorerRestartRebuild()
+        private void ScheduleRebuild(string reason)
         {
             if (disposed || environment == null)
                 return;
+            rebuildReason = reason;
             if (rebuildDebounceTimer == null)
             {
                 rebuildDebounceTimer = new Timer();
@@ -346,7 +358,7 @@ namespace DesktopHabitats
                 rebuildDebounceTimer.Tick += delegate
                 {
                     rebuildDebounceTimer.Stop();
-                    RebuildForExplorerRestart();
+                    RebuildWallpaperWindows();
                 };
             }
             // Explorer can broadcast TaskbarCreated more than once, and the watchdog
@@ -355,7 +367,7 @@ namespace DesktopHabitats
             rebuildDebounceTimer.Start();
         }
 
-        private async void RebuildForExplorerRestart()
+        private async void RebuildWallpaperWindows()
         {
             if (disposed || environment == null)
                 return;
@@ -368,7 +380,7 @@ namespace DesktopHabitats
             rebuildPending = false;
             try
             {
-                Log.Write("explorer restarted; waiting for the desktop window");
+                Log.Write(rebuildReason + "; waiting for the desktop window");
                 for (int attempt = 0; attempt < 40 && !disposed; attempt++)
                 {
                     IntPtr progman = Native.FindWindow("Progman", null);
@@ -379,18 +391,18 @@ namespace DesktopHabitats
                 }
                 if (disposed)
                     return;
-                Log.Write("explorer ready; rebuilding wallpaper windows");
+                Log.Write("desktop ready; rebuilding wallpaper windows");
                 Build();
             }
             catch (Exception error)
             {
-                Log.Write("explorer restart recovery failed: " + error);
+                Log.Write("desktop rebuild failed: " + error);
             }
             finally
             {
                 rebuilding = false;
                 if (rebuildPending && !disposed)
-                    ScheduleExplorerRestartRebuild();
+                    ScheduleRebuild(rebuildReason);
             }
         }
 
@@ -495,15 +507,11 @@ namespace DesktopHabitats
             for (int index = 0; index < windows.Count; index++)
             {
                 WallpaperWindow window = windows[index];
-                Native.RECT bounds = window.Monitor.Bounds;
-                bool inside = bounds.Contains(point.X, point.Y);
-                if (inside)
+                double x;
+                double y;
+                if (DisplaySystem.MapPointer(
+                        point.X, point.Y, window.Monitor.Bounds, window.PointerScale(), out x, out y))
                 {
-                    double scale = window.PointerScale();
-                    if (scale <= 0)
-                        scale = 1.0;
-                    double x = (point.X - bounds.Left) / scale;
-                    double y = (point.Y - bounds.Top) / scale;
                     window.SetPointer(x, y, true);
                 }
                 else
