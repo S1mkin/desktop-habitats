@@ -14,6 +14,7 @@ $startLink = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Deskt
 $runKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run"
 $logDir = Join-Path $env:APPDATA "Desktop Habitats"
 $logFile = Join-Path $logDir "desktop-habitats.log"
+$settingsFile = Join-Path $logDir "settings.json"
 $uninstallRoots = @(
     "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall",
     "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall",
@@ -114,7 +115,15 @@ function Wait-Until {
 
 $app = $null
 $installedByTest = $false
+$hadSettings = $false
+$settingsBackup = $null
+$testSettingsWritten = $false
 try {
+    $hadSettings = Test-Path $settingsFile
+    if ($hadSettings) {
+        $settingsBackup = [System.IO.File]::ReadAllText($settingsFile)
+    }
+
     Write-Host "Smoke: preparing clean installation"
     Remove-PreviousInstallation
 
@@ -136,6 +145,28 @@ try {
         throw "Installed DesktopHabitats.exe --self-test failed with code $($selfTest.ExitCode)"
     }
     Write-Host "Smoke: installed self-test passed"
+
+    New-Item -ItemType Directory -Force $logDir | Out-Null
+    $sentinelSettings = '{"habitat":"riverscape","paused":null}'
+    [System.IO.File]::WriteAllText($settingsFile, $sentinelSettings, (New-Object System.Text.UTF8Encoding($false)))
+    $testSettingsWritten = $true
+
+    Write-Host "Smoke: reinstalling over the existing installation (upgrade scenario)"
+    $upgrade = Start-Process -FilePath $InstallerPath -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=""' -Wait -PassThru
+    if ($upgrade.ExitCode -ne 0) {
+        throw "Upgrade install exited with code $($upgrade.ExitCode)"
+    }
+    if (-not (Test-Path $installedExe)) { throw "Executable missing after upgrade install" }
+    if (-not (Test-Path $startLink)) { throw "Start Menu shortcut missing after upgrade install" }
+    if (@(Get-UninstallEntries).Count -lt 1) { throw "Uninstall entry missing after upgrade install" }
+    if ([System.IO.File]::ReadAllText($settingsFile) -ne $sentinelSettings) {
+        throw "Upgrade install changed saved settings"
+    }
+    $upgradeSelfTest = Start-Process -FilePath $installedExe -ArgumentList "--self-test" -Wait -PassThru -NoNewWindow
+    if ($upgradeSelfTest.ExitCode -ne 0) {
+        throw "Upgraded DesktopHabitats.exe --self-test failed with code $($upgradeSelfTest.ExitCode)"
+    }
+    Write-Host "Smoke: upgrade preserved settings, layout and self-test"
 
     if (Test-Path $logFile) { Remove-Item $logFile -Force -ErrorAction SilentlyContinue }
     $app = Start-Process -FilePath $installedExe -PassThru
@@ -206,6 +237,16 @@ finally {
         }
         if (Test-Path $installDir) {
             Remove-Item -Recurse -Force $installDir -ErrorAction SilentlyContinue
+        }
+    }
+    if ($testSettingsWritten) {
+        try {
+            if ($hadSettings) {
+                [System.IO.File]::WriteAllText($settingsFile, $settingsBackup, (New-Object System.Text.UTF8Encoding($false)))
+            } elseif (Test-Path $settingsFile) {
+                Remove-Item $settingsFile -Force -ErrorAction SilentlyContinue
+            }
+        } catch {
         }
     }
 }
