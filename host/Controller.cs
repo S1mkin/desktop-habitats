@@ -62,7 +62,9 @@ namespace DesktopHabitats
         private Timer pointerTimer;
         private Timer exposureTimer;
         private Timer parentWatchdogTimer;
+        private Timer rebuildDebounceTimer;
         private bool rebuilding;
+        private bool rebuildPending;
         private int pointerRate;
         private Native.POINT lastPoint;
         private bool hasLastPoint;
@@ -235,7 +237,7 @@ namespace DesktopHabitats
 
             if (taskbarCreatedMessage != 0 && unchecked((uint)m.Msg) == taskbarCreatedMessage)
             {
-                BeginInvoke(delegate { RebuildForExplorerRestart(); });
+                BeginInvoke(delegate { ScheduleExplorerRestartRebuild(); });
                 return;
             }
 
@@ -330,14 +332,40 @@ namespace DesktopHabitats
                 }
             }
             if (lost)
-                RebuildForExplorerRestart();
+                ScheduleExplorerRestartRebuild();
+        }
+
+        private void ScheduleExplorerRestartRebuild()
+        {
+            if (disposed || environment == null)
+                return;
+            if (rebuildDebounceTimer == null)
+            {
+                rebuildDebounceTimer = new Timer();
+                rebuildDebounceTimer.Interval = 1200;
+                rebuildDebounceTimer.Tick += delegate
+                {
+                    rebuildDebounceTimer.Stop();
+                    RebuildForExplorerRestart();
+                };
+            }
+            // Explorer can broadcast TaskbarCreated more than once, and the watchdog
+            // may notice the old parent in the same burst. Coalesce them.
+            rebuildDebounceTimer.Stop();
+            rebuildDebounceTimer.Start();
         }
 
         private async void RebuildForExplorerRestart()
         {
-            if (disposed || environment == null || rebuilding)
+            if (disposed || environment == null)
                 return;
+            if (rebuilding)
+            {
+                rebuildPending = true;
+                return;
+            }
             rebuilding = true;
+            rebuildPending = false;
             try
             {
                 Log.Write("explorer restarted; waiting for the desktop window");
@@ -361,6 +389,8 @@ namespace DesktopHabitats
             finally
             {
                 rebuilding = false;
+                if (rebuildPending && !disposed)
+                    ScheduleExplorerRestartRebuild();
             }
         }
 
@@ -722,6 +752,12 @@ namespace DesktopHabitats
                     parentWatchdogTimer.Stop();
                     parentWatchdogTimer.Dispose();
                     parentWatchdogTimer = null;
+                }
+                if (rebuildDebounceTimer != null)
+                {
+                    rebuildDebounceTimer.Stop();
+                    rebuildDebounceTimer.Dispose();
+                    rebuildDebounceTimer = null;
                 }
             }
             catch

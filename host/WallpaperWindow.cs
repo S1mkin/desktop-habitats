@@ -196,7 +196,8 @@ namespace DesktopHabitats
             }
             catch (Exception error)
             {
-                Log.Write("WebView2 initialization failed: " + error);
+                if (!disposed)
+                    Log.Write("WebView2 initialization failed: " + error);
             }
         }
 
