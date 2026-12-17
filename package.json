@@ -3,12 +3,16 @@
   "version": "1.1.0",
   "license": "MIT",
   "type": "module",
-  "description": "Living desktop scenes for macOS: Riverscape, a freshwater aquarium, and Reefscape, a saltwater tank.",
+  "description": "Living desktop scenes for macOS and Windows: Riverscape, a freshwater aquarium, and Reefscape, a saltwater tank.",
   "scripts": {
     "start": "node serve.mjs",
-    "wallpaper": "sh wallpaper/install.sh",
-    "unwallpaper": "sh wallpaper/uninstall.sh",
-    "check": "node --check serve.mjs && for f in scenes/*/src/*.js scenes/shared/*.js ui/*.js; do node --check \"$f\" || exit 1; done",
+    "wallpaper": "node scripts/wallpaper.mjs install",
+    "unwallpaper": "node scripts/wallpaper.mjs uninstall",
+    "wallpaper:win": "powershell -NoProfile -ExecutionPolicy Bypass -File wallpaper/install.ps1",
+    "unwallpaper:win": "powershell -NoProfile -ExecutionPolicy Bypass -File wallpaper/uninstall.ps1",
+    "check": "node scripts/check.mjs",
+    "build:win": "powershell -NoProfile -ExecutionPolicy Bypass -File host/build.ps1",
+    "package:win": "powershell -NoProfile -ExecutionPolicy Bypass -File host/package.ps1",
     "test": "node ui/tests/gallery.mjs && node scenes/riverscape/tests/fish-behavior.mjs && node scenes/riverscape/tests/render-policy.mjs && node scenes/riverscape/tests/plant-budget.mjs && node scenes/reefscape/tests/behavior.mjs && node scenes/reefscape/tests/assets.mjs && node scenes/reefscape/tests/locomotion.mjs && node scenes/reefscape/tests/anemone.mjs"
   }
 }
