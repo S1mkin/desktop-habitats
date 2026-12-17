@@ -190,9 +190,24 @@ if (-not $SkipPortableZip) {
     $artifacts += $zipPath
 }
 
+function Get-Sha256Hex([string]$Path) {
+    $algorithm = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $stream = [System.IO.File]::OpenRead($Path)
+        try {
+            $bytes = $algorithm.ComputeHash($stream)
+        } finally {
+            $stream.Dispose()
+        }
+    } finally {
+        $algorithm.Dispose()
+    }
+    return ([BitConverter]::ToString($bytes)).Replace("-", "").ToLowerInvariant()
+}
+
 $checksumLines = @()
 foreach ($artifact in $artifacts) {
-    $hash = (Get-FileHash -Path $artifact -Algorithm SHA256).Hash.ToLowerInvariant()
+    $hash = Get-Sha256Hex $artifact
     $checksumLines += "$hash  $(Split-Path -Leaf $artifact)"
     Write-Host ("Built {0} ({1:N0} bytes)" -f (Split-Path -Leaf $artifact), (Get-Item $artifact).Length)
 }
