@@ -1,7 +1,7 @@
 ; Desktop Habitats installer for Windows (Inno Setup 6)
 
 #ifndef AppVersion
-  #define AppVersion "1.1.1"
+  #define AppVersion "1.1.2"
 #endif
 #ifndef PayloadDir
   #define PayloadDir "..\dist\payload"

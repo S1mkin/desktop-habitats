@@ -330,6 +330,23 @@ namespace DesktopHabitats
             }
         }
 
+        public async Task<bool> IsSceneReadyAsync()
+        {
+            if (disposed || webView == null || webView.CoreWebView2 == null || !loaded)
+                return false;
+            try
+            {
+                string result = await webView.CoreWebView2.ExecuteScriptAsync(
+                    "(function () { var loading = document.querySelector('#loading'); " +
+                    "return Boolean(loading && loading.hidden); })()");
+                return string.Equals(result, "true", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public async Task<bool> CaptureAsync(string path)
         {
             try
