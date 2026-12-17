@@ -53,6 +53,10 @@ jobs:
           npm run package:win
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Smoke test install and Explorer restart
+        shell: pwsh
+        run: ./scripts/smoke-windows.ps1
+
       - name: Upload packages
         uses: actions/upload-artifact@v4
         with:

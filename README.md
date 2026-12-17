@@ -42,6 +42,8 @@ npm run package:win
 
 This produces `dist\DesktopHabitats-Setup-<version>.exe`, `dist\DesktopHabitats-Portable-<version>.zip` and `dist\SHA256SUMS.txt`. The first run downloads the WebView2 SDK and Inno Setup into `%LOCALAPPDATA%\Desktop Habitats\sdk`. To build only the host executable, run `npm run build:win`.
 
+To run the Windows smoke test locally against the built installer, use `npm run smoke:win` (or `powershell -ExecutionPolicy Bypass -File scripts/smoke-windows.ps1`). It performs a silent install, runs `--self-test`, starts the app, restarts `explorer.exe` to verify that the wallpaper windows rebuild, and then runs the silent uninstall. Pass `-SkipExplorerRestart` to skip restarting the shell (useful on a desktop you are actively using). CI runs the full test on every workflow run.
+
 For a scripted developer install without the GUI installer, run:
 
 ```powershell
