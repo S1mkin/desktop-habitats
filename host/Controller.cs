@@ -701,10 +701,26 @@ namespace DesktopHabitats
             UpdateMenu();
             Log.Write("capturing still desktop picture");
             ApplyRate();
-            await Task.Delay(4000);
+            bool ready = false;
+            for (int attempt = 0; attempt < 120 && !disposed; attempt++)
+            {
+                if (windows.Count > 0 && await windows[0].IsSceneReadyAsync())
+                {
+                    ready = true;
+                    break;
+                }
+                await Task.Delay(250);
+            }
             bool saved = false;
-            if (windows.Count > 0)
+            if (ready && windows.Count > 0)
+            {
+                await Task.Delay(250);
                 saved = await windows[0].CaptureAsync(AppPaths.StillPicture);
+            }
+            else if (!ready)
+            {
+                Log.Write("scene did not become ready for the still picture");
+            }
             snapshotting = false;
             ApplyRate();
             if (saved)

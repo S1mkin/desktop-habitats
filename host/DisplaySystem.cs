@@ -112,6 +112,21 @@ namespace DesktopHabitats
                     worker = behind;
                     return false;
                 }
+                // Windows 11 24H2+ keeps a WorkerW as a child of Progman rather than
+                // creating the classic top-level WorkerW behind it. Put the scene
+                // inside that WorkerW so it stays above the wallpaper layer and below
+                // SHELLDLL_DefView, which owns the desktop icons.
+                IntPtr childWorker = Native.FindWindowEx(top, IntPtr.Zero, "WorkerW", null);
+                if (childWorker != IntPtr.Zero && Native.IsWindowVisible(childWorker))
+                {
+                    Native.RECT workerRect;
+                    if (Native.GetWindowRect(childWorker, out workerRect) &&
+                        workerRect.Width > 0 && workerRect.Height > 0)
+                    {
+                        worker = childWorker;
+                        return false;
+                    }
+                }
                 // On builds where DefView already lives in a WorkerW, use that parent.
                 StringBuilder className = new StringBuilder(64);
                 Native.GetClassName(top, className, className.Capacity);
