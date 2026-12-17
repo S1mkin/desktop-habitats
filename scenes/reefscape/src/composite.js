@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { extinctionGLSL } from './water.js';
-import { createPostprocessing } from '../../shared/postprocessing.js';
+import { createPostprocessing, softBeautyGLSL } from '../../shared/postprocessing.js';
 
 const AO_SAMPLES=10,VOLUME_SAMPLES=4;
 export function createComposite(camera) {
   return createPostprocessing(camera, { uniforms: {eye:{value:new THREE.Vector3()},rayX:{value:new THREE.Vector3()},rayY:{value:new THREE.Vector3()},rayZ:{value:new THREE.Vector3()}},
     fragmentShader: `uniform sampler2D beauty;uniform sampler2D depth;uniform vec2 size;uniform vec2 nearFar;uniform float aoRadiusScale;
       uniform vec3 eye;uniform vec3 rayX;uniform vec3 rayY;uniform vec3 rayZ;varying vec2 vUv;
+      ${softBeautyGLSL}
       ${extinctionGLSL}
       float distanceAt(vec2 p){float z=texture2D(depth,p).x;return nearFar.x*nearFar.y/(nearFar.y-z*(nearFar.y-nearFar.x));}
       void main(){
-        vec3 color=texture2D(beauty,vUv).rgb;float center=distanceAt(vUv);float occlusion=0.;
+        vec3 color=softBeauty(vUv,1./size);float center=distanceAt(vUv);float occlusion=0.;
         for(int i=0;i<${AO_SAMPLES};i++){
           float a=float(i)*2.399963;float radius=2.5+float(i)*${(14.85/(AO_SAMPLES-1)).toFixed(8)};
           float difference=center-distanceAt(vUv+vec2(cos(a),sin(a))*radius*aoRadiusScale/size);
