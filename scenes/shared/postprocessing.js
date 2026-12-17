@@ -1,22 +1,5 @@
 import * as THREE from 'three';
 
-// A very small 3x3 soften pass. It takes the edge off subpixel shimmer and minor
-// rasterization artifacts without turning the scene into a blurry image.
-export const softBeautyGLSL = `
-vec3 softBeauty(vec2 uv, vec2 texel) {
-  vec2 d = texel * 0.75;
-  vec3 color = texture2D(beauty, uv).rgb * 0.272;
-  color += (texture2D(beauty, uv + vec2(d.x, 0.0)).rgb +
-            texture2D(beauty, uv - vec2(d.x, 0.0)).rgb +
-            texture2D(beauty, uv + vec2(0.0, d.y)).rgb +
-            texture2D(beauty, uv - vec2(0.0, d.y)).rgb) * 0.125;
-  color += (texture2D(beauty, uv + d).rgb +
-            texture2D(beauty, uv - d).rgb +
-            texture2D(beauty, uv + vec2(d.x, -d.y)).rgb +
-            texture2D(beauty, uv + vec2(-d.x, d.y)).rgb) * 0.057;
-  return color;
-}`;
-
 // Both habitats render linear HDR color and depth, then composite once to the display.
 export function createPostprocessing(camera, { samples = 4, uniforms = {}, fragmentShader }) {
   const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples });
