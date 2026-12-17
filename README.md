@@ -32,7 +32,7 @@ You don't need Node.js for the wallpaper. If you already have it, `npm run wallp
 
 ## Install on Windows
 
-You need Windows 10 or 11 (x64) and the Microsoft Edge WebView2 Runtime (already included with Windows 11 and recent Microsoft Edge installations). The packaged installer is `DesktopHabitats-Setup-<version>.exe` from the `dist/` folder (or the artifact built by CI). Run it normally: it installs per user at `%LOCALAPPDATA%\Programs\Desktop Habitats`, offers a Start Menu shortcut, optional desktop shortcut, optional sign-in autostart, and optional still desktop picture behind the animation. If the WebView2 Runtime is missing, the installer offers to open its download page; the app also offers that the first time it starts without the runtime.
+You need Windows 10 or 11 (x64) and the Microsoft Edge WebView2 Runtime (already included with Windows 11 and recent Microsoft Edge installations). Download `DesktopHabitats-Setup-<version>.exe` from the repository's Releases page (for example, `v1.1.0`), or build it from the `dist/` folder. Run it normally: it installs per user at `%LOCALAPPDATA%\Programs\Desktop Habitats`, offers a Start Menu shortcut, optional desktop shortcut, optional sign-in autostart, and optional still desktop picture behind the animation. If the WebView2 Runtime is missing, the installer offers to open its download page; the app also offers that the first time it starts without the runtime. Releases are currently unsigned, so Windows may show an "Unknown publisher" or SmartScreen prompt.
 
 The installer is built from source with Inno Setup. To build the host, the installer and a portable ZIP package, open PowerShell in the project folder and run:
 
@@ -41,6 +41,8 @@ npm run package:win
 ```
 
 This produces `dist\DesktopHabitats-Setup-<version>.exe`, `dist\DesktopHabitats-Portable-<version>.zip` and `dist\SHA256SUMS.txt`. The first run downloads the WebView2 SDK and Inno Setup into `%LOCALAPPDATA%\Desktop Habitats\sdk`. To build only the host executable, run `npm run build:win`.
+
+To run the Windows smoke test locally against the built installer, use `npm run smoke:win` (or `powershell -ExecutionPolicy Bypass -File scripts/smoke-windows.ps1`). It performs a silent install, runs `--self-test`, reinstalls over the existing installation to verify the upgrade path and preserved settings, starts the app, restarts `explorer.exe` to verify that the wallpaper windows rebuild, and then runs the silent uninstall. Pass `-SkipExplorerRestart` to skip restarting the shell (useful on a desktop you are actively using). CI runs the full test on every workflow run.
 
 For a scripted developer install without the GUI installer, run:
 
@@ -65,6 +67,16 @@ npm run package:win -- -CertThumbprint <thumbprint>
 The same values can come from `DESKTOP_HABITATS_PFX`, `DESKTOP_HABITATS_PFX_PASSWORD` or `DESKTOP_HABITATS_CERT_THUMBPRINT`. Without a certificate the package is built unsigned and a warning is printed. The GitHub Actions workflow `.github/workflows/windows.yml` runs `npm run check`, `npm test`, builds the host, runs `--self-test`, packages the installer, uploads artifacts, and on `v*` tags creates a GitHub release. To sign in CI, set the repository secrets `WINDOWS_CERTIFICATE_BASE64` (base64-encoded PFX) and `WINDOWS_CERTIFICATE_PASSWORD`.
 
 You don't need Node.js for the installed wallpaper.
+
+### Windows troubleshooting
+
+- **Log file**: `%APPDATA%\Desktop Habitats\desktop-habitats.log`. It records the WebView2 version, desktop host window, frame-rate changes, Explorer restart recovery and page errors.
+- **Settings**: `%APPDATA%\Desktop Habitats\settings.json` stores the selected environment and pause state.
+- **WebView2 Runtime missing**: install the Microsoft Edge WebView2 Runtime and restart Desktop Habitats. The installer and the app both offer the download page.
+- **Explorer restart**: if `explorer.exe` restarts, the app watches for the new desktop window and recreates its wallpaper windows automatically. Details appear in the log.
+- **Multiple monitors / scaling**: each monitor gets its own WebView2 window and its own tank. The host uses physical cursor coordinates and converts them to CSS pixels for each window; unusual mixed-DPI setups are worth checking in the log and on the desktop.
+- **Still desktop picture**: the app saves `Pictures\Desktop Habitats.png` and sets it as the desktop picture. Change your desktop picture in Settings if you remove the app; the PNG stays behind.
+- **Run diagnostics**: `"%LOCALAPPDATA%\Programs\Desktop Habitats\DesktopHabitats.exe" --self-test` checks the bundled scene files, host-mode pages, icon resource and WebView2 Runtime. `--version` prints the version.
 
 ## Use the wallpaper
 

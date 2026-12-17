@@ -41,8 +41,9 @@ namespace DesktopHabitats
         private readonly AppSettings settings;
         private readonly string sceneRoot;
         private readonly uint ownProcessId;
-        private readonly IntPtr wallpaperParent;
+        private IntPtr wallpaperParent;
         private readonly uint snapshotMessage;
+        private readonly uint taskbarCreatedMessage;
         private readonly MessageForm messageForm;
         private readonly List<WallpaperWindow> windows = new List<WallpaperWindow>();
         private List<IntPtr> layout = new List<IntPtr>();
@@ -60,6 +61,8 @@ namespace DesktopHabitats
         private readonly IntPtr[] powerNotifications = new IntPtr[3];
         private Timer pointerTimer;
         private Timer exposureTimer;
+        private Timer parentWatchdogTimer;
+        private bool rebuilding;
         private int pointerRate;
         private Native.POINT lastPoint;
         private bool hasLastPoint;
@@ -88,7 +91,8 @@ namespace DesktopHabitats
 
             ownProcessId = (uint)Process.GetCurrentProcess().Id;
             snapshotMessage = Native.RegisterWindowMessage("DesktopHabitats.Snapshot");
-            wallpaperParent = DisplaySystem.FindWallpaperParent();
+            taskbarCreatedMessage = Native.RegisterWindowMessage("TaskbarCreated");
+            wallpaperParent = IntPtr.Zero;
 
             BuildMenu();
 
@@ -103,6 +107,11 @@ namespace DesktopHabitats
             Guid savingGuid = Native.GUID_POWER_SAVING_STATUS;
             powerNotifications[2] = Native.RegisterPowerSettingNotification(handle, ref savingGuid, 0);
             Native.WTSRegisterSessionNotification(handle, 0);
+
+            parentWatchdogTimer = new Timer();
+            parentWatchdogTimer.Interval = 2000;
+            parentWatchdogTimer.Tick += delegate { CheckWallpaperParent(); };
+            parentWatchdogTimer.Start();
 
             // Start once the WinForms message loop is running, so every WebView2
             // continuation stays on the UI thread.
@@ -160,6 +169,7 @@ namespace DesktopHabitats
             if (environment == null)
                 return;
 
+            wallpaperParent = DisplaySystem.FindWallpaperParent();
             List<MonitorInfo> monitors = DisplaySystem.EnumerateMonitors();
             layout = new List<IntPtr>();
             for (int index = 0; index < monitors.Count; index++)
@@ -220,6 +230,12 @@ namespace DesktopHabitats
             if (m.Msg == (int)snapshotMessage && snapshotMessage != 0)
             {
                 SnapshotAsync();
+                return;
+            }
+
+            if (taskbarCreatedMessage != 0 && unchecked((uint)m.Msg) == taskbarCreatedMessage)
+            {
+                BeginInvoke(delegate { RebuildForExplorerRestart(); });
                 return;
             }
 
@@ -291,6 +307,60 @@ namespace DesktopHabitats
                     }
                 }
                 return;
+            }
+        }
+
+        private void CheckWallpaperParent()
+        {
+            if (disposed || environment == null || rebuilding || windows.Count == 0)
+                return;
+
+            bool lost = wallpaperParent != IntPtr.Zero && !Native.IsWindow(wallpaperParent);
+            if (!lost && wallpaperParent == IntPtr.Zero && Native.FindWindow("Progman", null) != IntPtr.Zero)
+                lost = true;
+            if (!lost)
+            {
+                for (int index = 0; index < windows.Count; index++)
+                {
+                    if (!windows[index].IsAlive)
+                    {
+                        lost = true;
+                        break;
+                    }
+                }
+            }
+            if (lost)
+                RebuildForExplorerRestart();
+        }
+
+        private async void RebuildForExplorerRestart()
+        {
+            if (disposed || environment == null || rebuilding)
+                return;
+            rebuilding = true;
+            try
+            {
+                Log.Write("explorer restarted; waiting for the desktop window");
+                for (int attempt = 0; attempt < 40 && !disposed; attempt++)
+                {
+                    IntPtr progman = Native.FindWindow("Progman", null);
+                    if (progman != IntPtr.Zero &&
+                        Native.FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero)
+                        break;
+                    await Task.Delay(250);
+                }
+                if (disposed)
+                    return;
+                Log.Write("explorer ready; rebuilding wallpaper windows");
+                Build();
+            }
+            catch (Exception error)
+            {
+                Log.Write("explorer restart recovery failed: " + error);
+            }
+            finally
+            {
+                rebuilding = false;
             }
         }
 
@@ -646,6 +716,12 @@ namespace DesktopHabitats
                     exposureTimer.Stop();
                     exposureTimer.Dispose();
                     exposureTimer = null;
+                }
+                if (parentWatchdogTimer != null)
+                {
+                    parentWatchdogTimer.Stop();
+                    parentWatchdogTimer.Dispose();
+                    parentWatchdogTimer = null;
                 }
             }
             catch

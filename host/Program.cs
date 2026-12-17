@@ -155,6 +155,22 @@ namespace DesktopHabitats
             }
             WriteLine("scene files: ok");
 
+            string[] hostPages = new string[]
+            {
+                Path.Combine("scenes", "riverscape", "wallpaper.html"),
+                Path.Combine("scenes", "reefscape", "wallpaper.html")
+            };
+            for (int index = 0; index < hostPages.Length; index++)
+            {
+                string page = File.ReadAllText(Path.Combine(sceneRoot, hostPages[index]));
+                if (page.IndexOf("data-motion=\"host\"", StringComparison.Ordinal) < 0)
+                {
+                    WriteLine("FAIL: " + hostPages[index] + " is missing data-motion=\"host\"");
+                    return 2;
+                }
+            }
+            WriteLine("host scene contract: ok");
+
             try
             {
                 string runtime = CoreWebView2Environment.GetAvailableBrowserVersionString();

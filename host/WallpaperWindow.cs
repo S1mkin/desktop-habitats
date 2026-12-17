@@ -86,6 +86,14 @@ namespace DesktopHabitats
         public MonitorInfo Monitor { get { return monitor; } }
         public bool IsLoaded { get { return loaded; } }
         public int Rate { get { return rate; } }
+        public bool IsAlive
+        {
+            get
+            {
+                return !disposed && form != null && !form.IsDisposed &&
+                    form.IsHandleCreated && Native.IsWindow(form.Handle);
+            }
+        }
 
         public WallpaperWindow(Controller controller, MonitorInfo monitor, Habitat habitat)
         {
@@ -309,7 +317,16 @@ namespace DesktopHabitats
 
         public double PointerScale()
         {
-            return DisplaySystem.DpiScaleForWindow(form.Handle, monitor.Scale);
+            try
+            {
+                if (form == null || form.IsDisposed || !form.IsHandleCreated)
+                    return monitor.Scale;
+                return DisplaySystem.DpiScaleForWindow(form.Handle, monitor.Scale);
+            }
+            catch
+            {
+                return monitor.Scale;
+            }
         }
 
         public async Task<bool> CaptureAsync(string path)
@@ -355,18 +372,21 @@ namespace DesktopHabitats
             catch
             {
             }
-            try
+            if (form != null)
             {
-                if (form != null)
+                try
                 {
-                    form.Hide();
-                    form.Close();
-                    form.Dispose();
-                    form = null;
+                    if (!form.IsDisposed)
+                    {
+                        form.Hide();
+                        form.Close();
+                        form.Dispose();
+                    }
                 }
-            }
-            catch
-            {
+                catch
+                {
+                }
+                form = null;
             }
         }
     }
