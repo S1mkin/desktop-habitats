@@ -76,7 +76,7 @@ You don't need Node.js for the installed wallpaper.
 - **Explorer restart**: if `explorer.exe` restarts, the app watches for the new desktop window and recreates its wallpaper windows automatically. Details appear in the log.
 - **Multiple monitors / scaling**: each monitor gets its own WebView2 window and its own tank. The host uses physical cursor coordinates and converts them to CSS pixels for each window; unusual mixed-DPI setups are worth checking in the log and on the desktop.
 - **Still desktop picture**: the app saves `Pictures\Desktop Habitats.png` and sets it as the desktop picture. Change your desktop picture in Settings if you remove the app; the PNG stays behind.
-- **Run diagnostics**: `"%LOCALAPPDATA%\Programs\Desktop Habitats\DesktopHabitats.exe" --self-test` checks the bundled scene files, host-mode pages, icon resource and WebView2 Runtime. `--version` prints the version.
+- **Run diagnostics**: `"%LOCALAPPDATA%\Programs\Desktop Habitats\DesktopHabitats.exe" --self-test` checks the bundled scene files, host-mode pages, pointer mapping, icon resource and WebView2 Runtime. `--display-info` prints each monitor's virtual-desktop rectangle and effective DPI scale, which is useful for checking mixed-DPI layouts. `--version` prints the version.
 
 ## Use the wallpaper
 

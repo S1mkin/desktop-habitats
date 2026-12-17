@@ -196,7 +196,7 @@ try {
             (Count-LogMatches 'wallpaper (riverscape|reefscape) on ') -gt $beforeScene
         }
         $recoveryText = Get-LogText
-        if ($recoveryText -match 'explorer restart recovery failed|WebView2 initialization failed|the scene did not load') {
+        if ($recoveryText -match 'desktop rebuild failed|explorer restart recovery failed|WebView2 initialization failed|the scene did not load') {
             throw "Explorer restart recovery logged an error.`n$recoveryText"
         }
         if ($app.HasExited) { throw "DesktopHabitats exited during explorer restart test" }
